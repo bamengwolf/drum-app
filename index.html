@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="theme-color" content="#0b0e12">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>手鼓节奏工坊 | b长块 z闷击 | 5.8版</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0b0e12;
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 28px 24px;
+            color: #e6e9ef;
+        }
+
+        .app-container {
+            max-width: 1500px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .game-panel {
+            background: #12161c;
+            border-radius: 28px;
+            padding: 20px 20px 24px;
+            box-shadow: 0 20px 35px -8px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05);
+            flex: 2;
+            min-width: 320px;
+            border: 1px solid #292e3a;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            background: #0a0d14;
+            border-radius: 20px;
+            box-shadow: 0 0 0 1px #2c323f, inset 0 0 12px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+
+        .editor-panel {
+            flex: 1.2;
+            min-width: 380px;
+            background: #12161e;
+            border-radius: 32px;
+            padding: 18px 20px;
+            box-shadow: 0 20px 30px -10px rgba(0,0,0,0.5);
+            border: 1px solid #292f3c;
+            max-height: 95vh;
+            overflow-y: auto;
+        }
+
+        .pattern-grid {
+            background: #0c0f18;
+            border-radius: 20px;
+            padding: 8px;
+            margin: 8px 0 10px;
+            max-height: 340px;
+            overflow-y: auto;
+            border: 1px solid #2a3040;
+            scroll-behavior: smooth;
+        }
+        .pattern-grid::-webkit-scrollbar { width: 6px; }
+        .pattern-grid::-webkit-scrollbar-track { background: #181e2a; border-radius: 10px; }
+        .pattern-grid::-webkit-scrollbar-thumb { background: #5b6e8c; border-radius: 10px; }
+
+        .beat-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin: 4px 0;
+            align-items: center;
+            padding: 4px 8px;
+            border-radius: 40px;
+            transition: 0.08s linear;
+        }
+        .beat-row.measure-0 { background: #1a1a3a; }
+        .beat-row.measure-1 { background: #3a1a2a; }
+        .beat-row.measure-2 { background: #1a3a2a; }
+        .beat-row.measure-3 { background: #3a2a1a; }
+        .beat-row.measure-4 { background: #2a1a3a; }
+        .beat-row.measure-5 { background: #3a2a3a; }
+        .beat-row.measure-6 { background: #1a2a3a; }
+        .beat-row.measure-7 { background: #3a1a3a; }
+        
+        .beat-row.current-beat {
+            background: #5a4a8a !important;
+            box-shadow: inset 0 0 0 2px #ffaa66, 0 0 0 2px #ffaa66;
+        }
+        .beat-row.loop-selected {
+            background: #3a2a5a !important;
+            box-shadow: inset 0 0 0 2px #ffaa66, 0 0 0 1px #ffaa66;
+        }
+        .beat-row.selected { background: #4a3a6a; box-shadow: inset 0 0 0 2px #e0a458; }
+
+        .section-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: #b9c7de;
+            border-bottom: 2px solid #3f4b5e;
+            padding-bottom: 5px;
+            margin: 14px 0 10px 0;
+        }
+
+        button, .btn-like {
+            background: #1f2530;
+            border: none;
+            color: #f0f4fa;
+            font-weight: 500;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: 0.12s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        button:active { transform: scale(0.96); background: #2d3545; }
+        .btn-primary { background: #2d5f7e; color: white; }
+        .btn-accent { background: #b4642c; }
+        .btn-danger { background: #8b4444; }
+        .btn-success { background: #3f715b; }
+        .btn-random { background: #6c5ce7; color: white; }
+        .btn-repeat { background: #5e4a6e; }
+        .btn-loop { background: #9b6a4e; color: white; }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 36px;
+            height: 20px;
+            margin-left: 8px;
+        }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #3b4b6e;
+            transition: 0.2s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+            background-color: white;
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #f58a42; }
+        input:checked + .slider:before { transform: translateX(16px); }
+
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 8px 0;
+            align-items: center;
+        }
+
+        .param-slider {
+            background: #0f131c;
+            padding: 3px 10px;
+            border-radius: 40px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #2c3343;
+        }
+        .param-slider span { font-size: 0.7rem; color: #b7c3db; }
+        input[type="range"] { width: 110px; height: 3px; background: #2b354a; border-radius: 10px; }
+        input[type="range"]::-webkit-slider-thumb { width: 12px; height: 12px; background: #e0a458; border-radius: 0; cursor: pointer; clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
+        .numeric-input { background: #0c101a; border: 1px solid #3e465c; color: #ebf0fa; padding: 4px 6px; border-radius: 30px; width: 65px; text-align: center; font-size: 0.7rem; }
+        .select-input { background: #0c101a; border: 1px solid #3e465c; color: #ebf0fa; padding: 4px 10px; border-radius: 30px; font-size: 0.7rem; cursor: pointer; }
+        .number-input { background: #0c101a; border: 1px solid #3e465c; color: #ebf0fa; padding: 4px 8px; border-radius: 30px; width: 65px; text-align: center; font-size: 0.7rem; }
+
+        .module-card {
+            background: #0a0e16;
+            border-radius: 24px;
+            padding: 12px;
+            margin: 10px 0;
+            border-left: 3px solid #e0a458;
+        }
+        .module-title {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #e0a458;
+            margin-bottom: 8px;
+        }
+
+        .beat-cell {
+            background: #1b212f;
+            width: 44px;
+            height: 44px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            color: #cbd6ec;
+            border: 1px solid #333c52;
+            transition: 0.05s linear;
+            position: relative;
+        }
+        .beat-cell.active { background: #e0a458; color: #11151f; box-shadow: 0 0 8px #e0ac70; border-color: #f5c18a; }
+        .beat-cell.hold-start { background: #8b5cf6; color: white; border: 2px solid #c084fc; }
+        .beat-cell.z-hold-start { background: #b91c1c; color: white; border: 2px solid #f87171; }
+
+        .track-indicator {
+            display: inline-block;
+            width: 46px;
+            font-weight: 600;
+            color: #e7dbbd;
+            background: #1b212f;
+            padding: 6px 0;
+            text-align: center;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            border: 1px solid #3f4a60;
+        }
+
+        .measure-separator {
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #e0a458, transparent);
+            margin: 4px 0;
+            opacity: 0.5;
+        }
+
+        .cell-with-menu {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        .beat-menu-btn {
+            background: #2d3748;
+            border: none;
+            color: #e2e8f0;
+            width: 28px;
+            height: 28px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .beat-menu-btn:hover { background: #4a5568; }
+
+        .color-mode-group, .resolution-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 6px 0;
+        }
+        .color-mode-btn, .resolution-btn {
+            background: #1a212f;
+            padding: 4px 14px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            color: #cddef5;
+            border: 1px solid #32405a;
+            transition: all 0.1s;
+        }
+        .color-mode-btn.active, .resolution-btn.active {
+            background: #e0a458;
+            color: #12161e;
+            border-color: #f0bc7a;
+            box-shadow: 0 0 6px #e0a458;
+        }
+        .big-buttons {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .big-buttons button {
+            flex: 1;
+            justify-content: center;
+            padding: 8px;
+            font-size: 0.8rem;
+        }
+        .status-led { width: 9px; height: 9px; border-radius: 0; background: #4c5a78; display: inline-block; margin-right: 6px; transform: rotate(45deg); }
+        .status-led.playing { background: #e0a458; box-shadow: 0 0 6px #e0a458; }
+        .music-import { background: #0e121c; border-radius: 24px; padding: 10px; margin-top: 8px; border: 1px solid #2d354a; }
+        .edit-toolbar { display: flex; gap: 6px; margin: 8px 0 5px; flex-wrap: wrap; }
+        .edit-toolbar button { flex: 1; justify-content: center; padding: 5px 8px; font-size: 0.7rem; }
+        .info-bar, .selection-info, .shortcut-hint {
+            font-size: 10px;
+            color: #99a9c9;
+            background: #0a0e16;
+            padding: 5px 10px;
+            border-radius: 30px;
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 16px 12px; }
+            .editor-panel { min-width: 280px; max-height: 80vh; }
+            .beat-cell { width: 36px; height: 36px; font-size: 0.7rem; }
+            .track-indicator { width: 38px; font-size: 0.65rem; }
+            button { padding: 4px 10px; font-size: 0.7rem; }
+            .beat-menu-btn { width: 24px; height: 24px; font-size: 0.6rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="game-panel">
+        <canvas id="rhythmCanvas" width="700" height="800"></canvas>
+        <div class="control-group" style="justify-content:center; margin-top:16px">
+            <button id="playBtn" class="btn-primary">▶ 开始</button>
+            <button id="resetBtn">⟳ 重置</button>
+            <div class="param-slider"><span>⚡速度</span><input type="range" id="speedSlider" min="180" max="520" step="5" value="320"><input type="number" id="speedNumber" class="numeric-input" min="180" max="520" step="5" value="320"><span>px/s</span></div>
+            <div class="param-slider"><span>🎵BPM</span><input type="range" id="bpmSlider" min="10" max="200" step="0.1" value="110"><input type="number" id="bpmNumber" class="numeric-input" min="10" max="200" step="0.1" value="110.0"><span>BPM</span></div>
+        </div>
+        <div class="info-bar">🎯 单击序号选中 | ESC取消 | B单元格单击切换普通B | ▼菜单选择b(长块)或z(闷击长块)</div>
+    </div>
+
+    <div class="editor-panel">
+        <div style="display: flex; justify-content: space-between; align-items:center; margin-bottom: 4px;">
+            <h3 style="margin:0; font-size:1rem;">🎼 手鼓谱面工坊 (b长块 | z闷击)</h3>
+            <div><span class="status-led" id="playLed"></span><span id="playState" style="font-size:11px;">停止</span></div>
+        </div>
+        
+        <div class="section-title">🥁 S=高音 | B低音(单击切换普通B，▼选b/z长块)</div>
+        <div class="pattern-grid" id="beatGridContainer"></div>
+        <div class="selection-info" id="selectionInfo">⚡ 点击序号直接选中/取消 | Ctrl多选 | Shift范围</div>
+        
+        <div class="section-title">✂️ 乐谱编辑</div>
+        <div class="edit-toolbar">
+            <button id="copyBtn">📋 复制</button>
+            <button id="pasteBtn">📌 粘贴</button>
+            <button id="clearSelectionBtn" style="background:#5a5a7a;">⬚ 取消选择</button>
+            <button id="deleteRowsBtn">🗑 删除</button>
+            <button id="clearAllPatternBtn">🗑 清空</button>
+            <button id="repeatMeasureBtn" class="btn-repeat">🔁 小节重复</button>
+            <button id="loopPracticeBtn" class="btn-loop">🔁 循环练习</button>
+            <button id="exitLoopBtn">🚪 退出循环</button>
+        </div>
+        
+        <div class="section-title">🎨 视觉辅助</div>
+        <div class="control-group" style="justify-content: space-between;">
+            <span>📱 自动跟随滚动</span>
+            <label class="toggle-switch"><input type="checkbox" id="autoScrollToggle" checked><span class="slider"></span></label>
+            <span id="scrollHint" style="font-size:0.65rem;">播放时滚动跟随</span>
+        </div>
+        <div class="color-mode-group" id="colorModeGroup">
+            <div data-mode="1" class="color-mode-btn active">每1拍</div>
+            <div data-mode="2" class="color-mode-btn">每2拍</div>
+            <div data-mode="3" class="color-mode-btn">每3拍</div>
+            <div data-mode="4" class="color-mode-btn">每4拍</div>
+        </div>
+        <div class="control-group"><span>👁️ 休止符引导</span><label class="toggle-switch"><input type="checkbox" id="showRestGuideCheckbox" checked><span class="slider"></span></label></div>
+        
+        <div class="section-title">📏 结构控制</div>
+        <div class="control-group"><button id="addMeasureBtn" class="btn-success">➕ 末尾添加4拍</button><button id="removeLastMeasureBtn" class="btn-danger">➖ 删除末尾4拍</button></div>
+        
+        <div class="section-title">🎛 节拍精度</div>
+        <div class="resolution-group" id="resolutionGroup"><div data-res="quarter" class="resolution-btn">♩ 四分</div><div data-res="eighth" class="resolution-btn">♪ 八分</div><div data-res="sixteenth" class="resolution-btn active">♬ 十六分</div></div>
+        
+        <div class="section-title">🎧 背景氛围</div>
+        <div class="music-import"><input type="file" id="musicFileInput" accept="audio/*" style="display:none"><button id="importMusicBtn" class="btn-accent" style="width:100%">📁 选择音乐</button><div class="param-slider" style="justify-content:space-between;"><span>🔊 音量</span><input type="range" id="musicVolume" min="0" max="100" value="70"></div><button id="stopMusicBtn">⏹ 停止</button><div id="musicInfo" style="font-size:10px; margin-top:8px;">未导入音乐</div></div>
+        
+        <div class="section-title">💾 乐谱存档</div>
+        <div class="control-group"><button id="savePatternBtn">💿 保存</button><button id="loadPatternBtn">📂 加载</button><input type="file" id="loadPatternFile" accept=".json" style="display:none"></div>
+        
+        <!-- 编曲区域 - 节奏型生成 -->
+        <div class="section-title">🎚️ 智能编曲 (节奏型生成)</div>
+        <div class="module-card">
+            <div class="module-title">🎵 主题/主歌</div>
+            <div class="control-group">
+                <span>小节数:</span><input type="number" id="themeBars" class="number-input" min="1" max="8" value="2">
+                <span>重复:</span><input type="number" id="themeRepeat" class="number-input" min="1" max="99" value="2">
+                <span>节奏型:</span><select id="themeStyle" class="select-input">
+                    <option value="basic">基础 (Basic)</option>
+                    <option value="disco">迪斯科 (Disco)</option>
+                    <option value="rock">摇滚 (Rock)</option>
+                    <option value="funk">放克 (Funk)</option>
+                    <option value="bossa">波萨诺瓦 (Bossa)</option>
+                    <option value="halftime">慢速 (HalfTime)</option>
+                </select>
+                <span>强度:</span><select id="themeStrength" class="select-input"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-title">🌀 变奏/发展</div>
+            <div class="control-group">
+                <span>小节数:</span><input type="number" id="variationBars" class="number-input" min="1" max="8" value="2">
+                <span>重复:</span><input type="number" id="variationRepeat" class="number-input" min="1" max="99" value="1">
+                <span>节奏型:</span><select id="variationStyle" class="select-input">
+                    <option value="basic">基础 (Basic)</option>
+                    <option value="disco">迪斯科 (Disco)</option>
+                    <option value="rock">摇滚 (Rock)</option>
+                    <option value="funk">放克 (Funk)</option>
+                    <option value="bossa">波萨诺瓦 (Bossa)</option>
+                    <option value="halftime">慢速 (HalfTime)</option>
+                </select>
+                <span>强度:</span><select id="variationStrength" class="select-input"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-title">✨ 副歌/高潮</div>
+            <div class="control-group">
+                <span>小节数:</span><input type="number" id="chorusBars" class="number-input" min="1" max="8" value="4">
+                <span>重复:</span><input type="number" id="chorusRepeat" class="number-input" min="1" max="99" value="2">
+                <span>节奏型:</span><select id="chorusStyle" class="select-input">
+                    <option value="basic">基础 (Basic)</option>
+                    <option value="disco">迪斯科 (Disco)</option>
+                    <option value="rock">摇滚 (Rock)</option>
+                    <option value="funk">放克 (Funk)</option>
+                    <option value="bossa">波萨诺瓦 (Bossa)</option>
+                    <option value="halftime">慢速 (HalfTime)</option>
+                </select>
+                <span>强度:</span><select id="chorusStrength" class="select-input"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-title">🌉 桥段/过门</div>
+            <div class="control-group"><span>使用桥段:</span><input type="checkbox" id="enableBridge" style="width:18px;height:18px;"></div>
+            <div class="control-group">
+                <span>小节数:</span><input type="number" id="bridgeBars" class="number-input" min="1" max="8" value="2">
+                <span>重复:</span><input type="number" id="bridgeRepeat" class="number-input" min="1" max="99" value="1">
+                <span>节奏型:</span><select id="bridgeStyle" class="select-input">
+                    <option value="basic">基础 (Basic)</option>
+                    <option value="disco">迪斯科 (Disco)</option>
+                    <option value="rock">摇滚 (Rock)</option>
+                    <option value="funk">放克 (Funk)</option>
+                    <option value="bossa">波萨诺瓦 (Bossa)</option>
+                    <option value="halftime">慢速 (HalfTime)</option>
+                </select>
+                <span>强度:</span><select id="bridgeStrength" class="select-input"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select>
+            </div>
+        </div>
+        <div class="big-buttons">
+            <button id="generateFromParamsBtn" class="btn-primary">✨ 智能编排生成</button>
+            <button id="aiRandomBtn" class="btn-random">🎲 AI 刷新音符</button>
+        </div>
+        
+        <div class="shortcut-hint">⌨️ Ctrl+A/C/V | Delete | ESC取消选择 | b/z长块颜色跟随节拍 | 按住时长支持1/4~8/4拍</div>
+    </div>
+</div>
+
+<script>
+(function(){
+    const canvas = document.getElementById('rhythmCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 700;
+    canvas.height = 800;
+    
+    const TRACKS = [
+        { name: 'S', x: 120, type: 's', display: 'S' },
+        { name: 'B', x: 280, type: 'b', display: 'B' },
+        { name: 'B', x: 440, type: 'b', display: 'B' },
+        { name: 'S', x: 600, type: 's', display: 'S' }
+    ];
+    const JUDGE_Y = canvas.height - 85;
+    const START_Y = 35;
+    const TRAVEL_DIST = JUDGE_Y - START_Y;
+    
+    const COLOR_PALETTE = [
+        { grad1: '#3c8aff', grad2: '#2260cc' },
+        { grad1: '#ff7840', grad2: '#cc5522' },
+        { grad1: '#2ecc71', grad2: '#1e8f4e' },
+        { grad1: '#e84393', grad2: '#b8226f' },
+        { grad1: '#f1c40f', grad2: '#c49b0a' },
+        { grad1: '#00bcd4', grad2: '#008c9e' }
+    ];
+    
+    let colorMode = 1;
+    let pattern = [];
+    let holds = [];
+    
+    let ticksPerBeat = 4, totalMeasures = 2, beatsPerMeasure = 4;
+    let bpm = 110, fallSpeed = 320;
+    let isPlaying = false, animFrame = null, playheadSec = 0, lastTimestamp = 0;
+    let notesQueue = [], flashEffects = [], totalDuration = 8;
+    let selectedIndices = new Set(), copiedRows = null, lastSelectedIndex = -1;
+    let showRestGuide = true;
+    let autoScrollEnabled = true, isMobile = false, lastScrolledTick = -1;
+    let loopEnabled = false, loopStartTick = 0, loopEndTick = 0, loopRemainingCount = 0, isInfiniteLoop = false;
+    
+    let audioCtx = null, audioBuffer = null, sourceNode = null, gainNode = null;
+    let isAudioPlaying = false, audioStartTime = 0, audioPauseTime = 0;
+    
+    // DOM 元素
+    const playBtn = document.getElementById('playBtn'), resetBtn = document.getElementById('resetBtn');
+    const speedSlider = document.getElementById('speedSlider'), speedNumber = document.getElementById('speedNumber');
+    const bpmSlider = document.getElementById('bpmSlider'), bpmNumber = document.getElementById('bpmNumber');
+    const playLed = document.getElementById('playLed'), playState = document.getElementById('playState');
+    const addMeasureBtn = document.getElementById('addMeasureBtn'), removeLastMeasureBtn = document.getElementById('removeLastMeasureBtn');
+    const importMusicBtn = document.getElementById('importMusicBtn'), musicFileInput = document.getElementById('musicFileInput'), stopMusicBtn = document.getElementById('stopMusicBtn'), musicInfo = document.getElementById('musicInfo'), musicVolumeSlider = document.getElementById('musicVolume');
+    const savePatternBtn = document.getElementById('savePatternBtn'), loadPatternBtn = document.getElementById('loadPatternBtn'), loadPatternFile = document.getElementById('loadPatternFile');
+    const copyBtn = document.getElementById('copyBtn'), pasteBtn = document.getElementById('pasteBtn'), deleteRowsBtn = document.getElementById('deleteRowsBtn'), clearAllPatternBtn = document.getElementById('clearAllPatternBtn');
+    const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+    const repeatMeasureBtn = document.getElementById('repeatMeasureBtn');
+    const loopPracticeBtn = document.getElementById('loopPracticeBtn'), exitLoopBtn = document.getElementById('exitLoopBtn');
+    const showRestGuideCheckbox = document.getElementById('showRestGuideCheckbox');
+    const generateFromParamsBtn = document.getElementById('generateFromParamsBtn'), aiRandomBtn = document.getElementById('aiRandomBtn');
+    const patternGrid = document.getElementById('beatGridContainer');
+    const autoScrollToggle = document.getElementById('autoScrollToggle');
+    const scrollHint = document.getElementById('scrollHint');
+    const colorModeBtns = document.querySelectorAll('.color-mode-btn');
+    const resolutionBtns = document.querySelectorAll('.resolution-btn');
+    const themeBarsInput = document.getElementById('themeBars'), themeRepeatInput = document.getElementById('themeRepeat'), themeStrengthSelect = document.getElementById('themeStrength');
+    const themeStyle = document.getElementById('themeStyle');
+    const variationBarsInput = document.getElementById('variationBars'), variationRepeatInput = document.getElementById('variationRepeat'), variationStrengthSelect = document.getElementById('variationStrength');
+    const variationStyle = document.getElementById('variationStyle');
+    const chorusBarsInput = document.getElementById('chorusBars'), chorusRepeatInput = document.getElementById('chorusRepeat'), chorusStrengthSelect = document.getElementById('chorusStrength');
+    const chorusStyle = document.getElementById('chorusStyle');
+    const bridgeBarsInput = document.getElementById('bridgeBars'), bridgeRepeatInput = document.getElementById('bridgeRepeat'), bridgeStrengthSelect = document.getElementById('bridgeStrength');
+    const bridgeStyle = document.getElementById('bridgeStyle');
+    const enableBridgeCheckbox = document.getElementById('enableBridge');
+    
+    // ========== 节奏型定义 ==========
+    const STYLE_PATTERNS = {
+        basic: {
+            bPattern: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            sPattern: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+        },
+        disco: {
+            bPattern: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+            sPattern: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+        },
+        rock: {
+            bPattern: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            sPattern: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+        },
+        funk: {
+            bPattern: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+            sPattern: [0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1]
+        },
+        bossa: {
+            bPattern: [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            sPattern: [0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0]
+        },
+        halftime: {
+            bPattern: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            sPattern: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]
+        }
+    };
+    
+    function detectMobile() { return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768; }
+    function getSecondsPerTick() { return 60 / bpm / ticksPerBeat; }
+    function getMaxNoteTime() { return notesQueue.length ? notesQueue[notesQueue.length-1].timeSec : 8; }
+    function resetNotesHit() { for (let n of notesQueue) n.hit = false; flashEffects = []; }
+    
+    function getMeasureColor(tickIndex) {
+        const beatIndex = Math.floor(tickIndex / ticksPerBeat);
+        let groupIndex;
+        if (colorMode === 1) {
+            groupIndex = beatIndex;
+        } else if (colorMode === 2) {
+            groupIndex = Math.floor(beatIndex / 2);
+        } else if (colorMode === 3) {
+            groupIndex = Math.floor(beatIndex / 3);
+        } else {
+            groupIndex = Math.floor(beatIndex / 4);
+        }
+        return COLOR_PALETTE[groupIndex % COLOR_PALETTE.length];
+    }
+    
+    function rebuildHoldsFromPattern() {
+        holds = [];
+        for (let tick = 0; tick < pattern.length; tick++) {
+            const row = pattern[tick];
+            if (!row) continue;
+            for (let tr of [1, 2]) {
+                const val = row[tr];
+                if (val && typeof val === 'object' && (val.type === 'hold' || val.type === 'z_hold')) {
+                    const durationTicks = val.durationTicks;
+                    holds.push({
+                        track: tr,
+                        startTick: tick,
+                        endTick: tick + durationTicks - 1,
+                        type: val.type
+                    });
+                }
+            }
+        }
+    }
+    
+    function generateNotesFromPattern() {
+        const notes = [];
+        const secPerTick = getSecondsPerTick();
+        for (let tick = 0; tick < pattern.length; tick++) {
+            const row = pattern[tick];
+            if (!row) continue;
+            const timeSec = tick * secPerTick;
+            if (row[0] === true) notes.push({ timeSec, trackIdx: 0, hit: false, tick, type: 's' });
+            if (row[3] === true) notes.push({ timeSec, trackIdx: 3, hit: false, tick, type: 's' });
+            if (row[1] === true) notes.push({ timeSec, trackIdx: 1, hit: false, tick, type: 'b_normal' });
+            if (row[2] === true) notes.push({ timeSec, trackIdx: 2, hit: false, tick, type: 'b_normal' });
+            // z_marker 生成
+            const val1 = row[1];
+            if (val1 && typeof val1 === 'object' && val1.type === 'z_hold') {
+                const durationTicks = val1.durationTicks;
+                const endTick = tick + durationTicks - 1;
+                notes.push({ timeSec: endTick * secPerTick, trackIdx: 1, hit: false, tick: endTick, type: 'z_marker' });
+            }
+            const val2 = row[2];
+            if (val2 && typeof val2 === 'object' && val2.type === 'z_hold') {
+                const durationTicks = val2.durationTicks;
+                const endTick = tick + durationTicks - 1;
+                notes.push({ timeSec: endTick * secPerTick, trackIdx: 2, hit: false, tick: endTick, type: 'z_marker' });
+            }
+        }
+        notes.sort((a,b)=>a.timeSec - b.timeSec);
+        return notes;
+    }
+    
+    function rebuildNotes() { 
+        notesQueue = generateNotesFromPattern(); 
+        resetNotesHit(); 
+        totalDuration = getMaxNoteTime() + 1.5; 
+        if (!isPlaying) drawFrame(playheadSec); 
+    }
+    
+    function updateSelectionInfo() { document.getElementById('selectionInfo').innerHTML = selectedIndices.size === 0 ? '⚡ 点击序号选中 | Ctrl多选 | Shift范围' : `✅ 已选中 ${selectedIndices.size} 行`; }
+    function selectAll() { for (let i=0;i<pattern.length;i++) selectedIndices.add(i); buildGridUI(); updateSelectionInfo(); }
+    function selectRange(from,to) { for(let i=Math.min(from,to);i<=Math.max(from,to);i++) if(i>=0&&i<pattern.length) selectedIndices.add(i); buildGridUI(); updateSelectionInfo(); }
+    function clearSelection() { selectedIndices.clear(); lastSelectedIndex = -1; buildGridUI(); updateSelectionInfo(); }
+    
+    function toggleSelectRow(idx, e) {
+        const ctrl = e.ctrlKey || e.metaKey;
+        const shift = e.shiftKey;
+        if (shift && lastSelectedIndex !== -1 && lastSelectedIndex !== idx) { selectRange(lastSelectedIndex, idx); return; }
+        if (ctrl) { if (selectedIndices.has(idx)) selectedIndices.delete(idx); else selectedIndices.add(idx); lastSelectedIndex=idx; buildGridUI(); updateSelectionInfo(); return; }
+        if (selectedIndices.has(idx)) selectedIndices.delete(idx); else selectedIndices.add(idx);
+        lastSelectedIndex = idx;
+        buildGridUI(); updateSelectionInfo();
+    }
+    
+    function copySelectedRows() { if(selectedIndices.size===0) return; copiedRows=Array.from(selectedIndices).sort((a,b)=>a-b).map(i=>JSON.parse(JSON.stringify(pattern[i]))); copyBtn.innerHTML='✓'; setTimeout(()=>copyBtn.innerHTML='📋',400); }
+    function pasteToSelectedStart() { if(!copiedRows||selectedIndices.size===0) return; let start=Math.min(...selectedIndices); for(let i=0;i<copiedRows.length;i++){ let idx=start+i; if(idx>=pattern.length) pattern.push(JSON.parse(JSON.stringify(copiedRows[i]))); else pattern[idx]=JSON.parse(JSON.stringify(copiedRows[i])); } totalMeasures=Math.ceil(pattern.length/(beatsPerMeasure*ticksPerBeat)); rebuildHoldsFromPattern(); buildGridUI(); rebuildNotes(); if(!isPlaying) drawFrame(playheadSec); pasteBtn.innerHTML='✓'; setTimeout(()=>pasteBtn.innerHTML='📌',400); }
+    function deleteSelectedRows() { if(selectedIndices.size===0||pattern.length-selectedIndices.size<1) return; let indices=Array.from(selectedIndices).sort((a,b)=>b-a); for(let idx of indices) pattern.splice(idx,1); selectedIndices.clear(); lastSelectedIndex=-1; totalMeasures=Math.ceil(pattern.length/(beatsPerMeasure*ticksPerBeat)); rebuildHoldsFromPattern(); buildGridUI(); rebuildNotes(); if(!isPlaying) drawFrame(playheadSec); updateSelectionInfo(); }
+    function clearAllPattern() { for(let i=0;i<pattern.length;i++) pattern[i]=[false, false, false, false]; holds=[]; selectedIndices.clear(); buildGridUI(); rebuildNotes(); if(!isPlaying) drawFrame(playheadSec); updateSelectionInfo(); }
+    function addMeasure() { const rowsToAdd = beatsPerMeasure * ticksPerBeat; for(let i=0;i<rowsToAdd;i++) pattern.push([false, false, false, false]); totalMeasures++; buildGridUI(); rebuildNotes(); if(!isPlaying) drawFrame(playheadSec); }
+    function removeLastMeasure() { let rows=beatsPerMeasure*ticksPerBeat; if(pattern.length<=rows) return; for(let i=0;i<rows;i++) pattern.pop(); totalMeasures--; rebuildHoldsFromPattern(); buildGridUI(); rebuildNotes(); if(!isPlaying) drawFrame(playheadSec); updateSelectionInfo(); }
+    
+    function repeatSelectedMeasure() {
+        if (selectedIndices.size === 0) { alert("请先选中要重复的小节"); return; }
+        const sortedIndices = Array.from(selectedIndices).sort((a,b) => a - b);
+        let isContinuous = true;
+        for (let i = 1; i < sortedIndices.length; i++) { if (sortedIndices[i] !== sortedIndices[i-1] + 1) { isContinuous = false; break; } }
+        if (!isContinuous) { alert("请选中连续的小节区域"); return; }
+        const startIdx = sortedIndices[0]; const endIdx = sortedIndices[sortedIndices.length - 1];
+        const repeatCount = prompt("请输入重复次数:", "2");
+        if (!repeatCount) return;
+        const cnt = parseInt(repeatCount);
+        if (cnt < 1 || cnt > 99) { alert("重复次数必须在 1-99 之间"); return; }
+        const measureContent = [];
+        for (let i = startIdx; i <= endIdx; i++) measureContent.push(JSON.parse(JSON.stringify(pattern[i])));
+        let insertPos = endIdx + 1;
+        for (let r = 0; r < cnt; r++) {
+            for (let i = 0; i < measureContent.length; i++) {
+                pattern.splice(insertPos + r * measureContent.length + i, 0, JSON.parse(JSON.stringify(measureContent[i])));
+            }
+        }
+        totalMeasures = Math.ceil(pattern.length / (beatsPerMeasure * ticksPerBeat));
+        selectedIndices.clear();
+        lastSelectedIndex = -1;
+        rebuildHoldsFromPattern();
+        buildGridUI();
+        rebuildNotes();
+        if (!isPlaying) drawFrame(playheadSec);
+        updateSelectionInfo();
+    }
+    
+    function setBTrackHold(tick, trackIdx, type, durationBeats = null) {
+        if (!pattern[tick]) pattern[tick] = [false, false, false, false];
+        
+        let beats;
+        if (durationBeats === null) {
+            const selected = prompt("选择按住时长：\n1 - 1/4 拍 (0.25)\n2 - 2/4 拍 (0.5拍)\n3 - 3/4 拍 (0.75拍)\n4 - 1 拍\n5 - 5/4 拍 (1.25拍)\n6 - 6/4 拍 (1.5拍)\n7 - 7/4 拍 (1.75拍)\n8 - 8/4 拍 (2拍)", "4");
+            if (selected === null) return;
+            const selectedNum = parseInt(selected);
+            if (selectedNum === 1) beats = 0.25;
+            else if (selectedNum === 2) beats = 0.5;
+            else if (selectedNum === 3) beats = 0.75;
+            else if (selectedNum === 4) beats = 1;
+            else if (selectedNum === 5) beats = 1.25;
+            else if (selectedNum === 6) beats = 1.5;
+            else if (selectedNum === 7) beats = 1.75;
+            else if (selectedNum === 8) beats = 2;
+            else beats = 1;
+        } else {
+            beats = durationBeats;
+        }
+        
+        const durationTicks = Math.round(beats * ticksPerBeat);
+        if (durationTicks < 1) return;
+        
+        const holdObj = { type: type, durationTicks: durationTicks };
+        pattern[tick][trackIdx] = holdObj;
+        
+        for (let i = tick + 1; i < Math.min(tick + durationTicks, pattern.length); i++) {
+            if (pattern[i] && pattern[i][trackIdx] !== undefined && typeof pattern[i][trackIdx] !== 'object') {
+                pattern[i][trackIdx] = false;
+            }
+        }
+        rebuildHoldsFromPattern();
+        buildGridUI();
+        rebuildNotes();
+        if (!isPlaying) drawFrame(playheadSec);
+    }
+    
+    function toggleNormalB(tick, trackIdx) {
+        if (!pattern[tick]) pattern[tick] = [false, false, false, false];
+        const current = pattern[tick][trackIdx];
+        if (current === true) {
+            pattern[tick][trackIdx] = false;
+        } else if (current === false) {
+            pattern[tick][trackIdx] = true;
+        } else if (typeof current === 'object') {
+            pattern[tick][trackIdx] = false;
+        } else {
+            pattern[tick][trackIdx] = true;
+        }
+        rebuildHoldsFromPattern();
+        buildGridUI();
+        rebuildNotes();
+        if (!isPlaying) drawFrame(playheadSec);
+    }
+    
+    function scrollToCurrentBeat(currentTick, isPlayingNow = false, forceScroll = false) {
+        if (!patternGrid) return;
+        const effectiveAutoScroll = isMobile ? false : autoScrollEnabled;
+        const shouldScroll = forceScroll || (!isPlayingNow && effectiveAutoScroll) || (isPlayingNow && effectiveAutoScroll);
+        if (shouldScroll) {
+            if (lastScrolledTick === currentTick && !forceScroll) return;
+            lastScrolledTick = currentTick;
+            const rows = patternGrid.querySelectorAll('.beat-row');
+            if (currentTick >= 0 && currentTick < rows.length) {
+                rows[currentTick].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+    }
+    
+    function setupLoopPractice() {
+        if (selectedIndices.size === 0) { alert("请先选中要循环练习的小节"); return; }
+        const sortedIndices = Array.from(selectedIndices).sort((a,b) => a - b);
+        let isContinuous = true;
+        for (let i = 1; i < sortedIndices.length; i++) { if (sortedIndices[i] !== sortedIndices[i-1] + 1) { isContinuous = false; break; } }
+        if (!isContinuous) { alert("请选中连续的小节区域"); return; }
+        loopStartTick = sortedIndices[0];
+        loopEndTick = sortedIndices[sortedIndices.length - 1];
+        const loopCount = prompt("循环次数(0=无限):", "3");
+        if (loopCount === null) return;
+        const cnt = parseInt(loopCount);
+        if (cnt === 0) { isInfiniteLoop = true; loopRemainingCount = 0; }
+        else if (cnt >= 1 && cnt <= 99) { isInfiniteLoop = false; loopRemainingCount = cnt; }
+        else { alert("请输入 1-99 或 0"); return; }
+        loopEnabled = true;
+        const loopStartSec = loopStartTick * getSecondsPerTick();
+        playheadSec = loopStartSec;
+        audioPauseTime = loopStartSec;
+        if (isPlaying && audioBuffer && audioCtx) {
+            if (sourceNode) { try { sourceNode.stop(); } catch(e) {} sourceNode = null; }
+            isAudioPlaying = false;
+            startAudioPlayback();
+        }
+        resetNotesHit();
+        if (!isPlaying) drawFrame(playheadSec);
+        musicInfo.innerText = `🔁 循环模式 ${isInfiniteLoop ? '无限' : loopRemainingCount+'次'}`;
+        buildGridUI();
+    }
+    
+    function exitLoopMode() {
+        loopEnabled = false;
+        isInfiniteLoop = false;
+        loopRemainingCount = 0;
+        musicInfo.innerText = `已退出循环`;
+        buildGridUI();
+    }
+    
+    function performLoopJump() {
+        const loopStartSec = loopStartTick * getSecondsPerTick();
+        playheadSec = loopStartSec;
+        audioPauseTime = loopStartSec;
+        if (isPlaying && audioBuffer && audioCtx) {
+            if (sourceNode) { try { sourceNode.stop(); } catch(e) {} sourceNode = null; }
+            isAudioPlaying = false;
+            startAudioPlayback();
+        }
+        resetNotesHit();
+        lastTimestamp = performance.now();
+    }
+    
+    // ========== 节奏型生成函数 ==========
+    function generateModulePattern(bars, repeatTimes, styleKey, strengthVal) {
+        const ticksPerMeasure = beatsPerMeasure * ticksPerBeat;
+        const totalRows = bars * ticksPerMeasure;
+        const modulePattern = [];
+        for (let i = 0; i < totalRows; i++) modulePattern.push([false, false, false, false]);
+        
+        const style = STYLE_PATTERNS[styleKey] || STYLE_PATTERNS.basic;
+        
+        for (let tick = 0; tick < totalRows; tick++) {
+            const measurePos = tick % ticksPerMeasure;
+            const subBeat = measurePos % ticksPerBeat;
+            
+            const hasB = style.bPattern[measurePos % 16];
+            const hasS = style.sPattern[measurePos % 16];
+            
+            if (strengthVal === 'low') {
+                if (hasB && Math.random() < 0.3) {
+                    const bTrack = Math.random() < 0.5 ? 1 : 2;
+                    modulePattern[tick][bTrack] = true;
+                }
+                if (hasS && Math.random() < 0.3) {
+                    const sTrack = Math.random() < 0.5 ? 0 : 3;
+                    modulePattern[tick][sTrack] = true;
+                }
+            } else if (strengthVal === 'medium') {
+                if (hasB && Math.random() < 0.6) {
+                    const bTrack = Math.random() < 0.5 ? 1 : 2;
+                    modulePattern[tick][bTrack] = true;
+                }
+                if (hasS && Math.random() < 0.6) {
+                    const sTrack = Math.random() < 0.5 ? 0 : 3;
+                    modulePattern[tick][sTrack] = true;
+                }
+                if (subBeat === 1 || subBeat === 3) {
+                    if (Math.random() < 0.2) {
+                        const sTrack = Math.random() < 0.5 ? 0 : 3;
+                        modulePattern[tick][sTrack] = true;
+                    }
+                }
+            } else {
+                if (hasB && Math.random() < 0.9) {
+                    const bTrack = Math.random() < 0.5 ? 1 : 2;
+                    modulePattern[tick][bTrack] = true;
+                }
+                if (hasS && Math.random() < 0.9) {
+                    const sTrack = Math.random() < 0.5 ? 0 : 3;
+                    modulePattern[tick][sTrack] = true;
+                }
+                if (subBeat === 1 || subBeat === 3) {
+                    if (Math.random() < 0.5) {
+                        const sTrack = Math.random() < 0.5 ? 0 : 3;
+                        modulePattern[tick][sTrack] = true;
+                    }
+                    if (Math.random() < 0.3) {
+                        const bTrack = Math.random() < 0.5 ? 1 : 2;
+                        modulePattern[tick][bTrack] = true;
+                    }
+                }
+            }
+        }
+        
+        let finalPattern = [];
+        for (let r = 0; r < repeatTimes; r++) {
+            for (let i = 0; i < modulePattern.length; i++) finalPattern.push([...modulePattern[i]]);
+        }
+        return finalPattern;
+    }
+    
+    function generateFromParams() {
+        let newPattern = [];
+        let theme = generateModulePattern(
+            parseInt(themeBarsInput.value), 
+            parseInt(themeRepeatInput.value), 
+            themeStyle.value,
+            themeStrengthSelect.value
+        );
+        let variation = generateModulePattern(
+            parseInt(variationBarsInput.value), 
+            parseInt(variationRepeatInput.value), 
+            variationStyle.value,
+            variationStrengthSelect.value
+        );
+        let chorus = generateModulePattern(
+            parseInt(chorusBarsInput.value), 
+            parseInt(chorusRepeatInput.value), 
+            chorusStyle.value,
+            chorusStrengthSelect.value
+        );
+        newPattern.push(...theme, ...variation, ...chorus);
+        if (enableBridgeCheckbox.checked) {
+            let bridge = generateModulePattern(
+                parseInt(bridgeBarsInput.value), 
+                parseInt(bridgeRepeatInput.value), 
+                bridgeStyle.value,
+                bridgeStrengthSelect.value
+            );
+            newPattern.push(...bridge);
+        }
+        pattern = newPattern;
+        totalMeasures = Math.ceil(pattern.length / (beatsPerMeasure * ticksPerBeat));
+        rebuildHoldsFromPattern();
+        buildGridUI(); 
+        rebuildNotes(); 
+        if(!isPlaying) drawFrame(playheadSec); 
+        updateSelectionInfo();
+        musicInfo.innerText = `✨ 编排完成 | 节奏型生成 | ${totalMeasures}小节`;
+    }
+    function aiRefreshNotes() { generateFromParams(); }
+    
+    function buildGridUI() {
+        if (!patternGrid) return;
+        patternGrid.innerHTML = '';
+        for (let tick = 0; tick < pattern.length; tick++) {
+            const measureIndex = Math.floor(tick / (beatsPerMeasure * ticksPerBeat));
+            const beatNum = (Math.floor(tick / ticksPerBeat) % beatsPerMeasure) + 1;
+            
+            const rowDiv = document.createElement('div');
+            rowDiv.className = `beat-row measure-${measureIndex % 8}`;
+            if (loopEnabled && tick >= loopStartTick && tick <= loopEndTick) rowDiv.classList.add('loop-selected');
+            if (selectedIndices.has(tick)) rowDiv.classList.add('selected');
+            
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'track-indicator';
+            labelSpan.innerText = `${measureIndex + 1}-${beatNum}`;
+            labelSpan.addEventListener('click', (function(idx) {
+                return function(e) { e.stopPropagation(); toggleSelectRow(idx, e); };
+            })(tick));
+            rowDiv.appendChild(labelSpan);
+            
+            for (let tr = 0; tr < 4; tr++) {
+                const track = TRACKS[tr];
+                const val = pattern[tick] ? pattern[tick][tr] : false;
+                
+                if (track.type === 's') {
+                    const cell = document.createElement('div');
+                    cell.className = 'beat-cell';
+                    if (val === true) cell.classList.add('active');
+                    cell.innerText = track.display;
+                    cell.addEventListener('click', (function(t, trackIdx) {
+                        return function(e) {
+                            e.stopPropagation();
+                            if (!pattern[t]) pattern[t] = [false, false, false, false];
+                            pattern[t][trackIdx] = !pattern[t][trackIdx];
+                            rebuildHoldsFromPattern();
+                            buildGridUI();
+                            rebuildNotes();
+                            if (!isPlaying) drawFrame(playheadSec);
+                        };
+                    })(tick, tr));
+                    rowDiv.appendChild(cell);
+                } else {
+                    const cell = document.createElement('div');
+                    cell.className = 'beat-cell';
+                    
+                    let displayText = track.display;
+                    let cellClass = '';
+                    if (val === true) {
+                        displayText = '●';
+                        cellClass = 'active';
+                    } else if (val && typeof val === 'object') {
+                        if (val.type === 'hold') {
+                            displayText = 'b↓';
+                            cellClass = 'hold-start';
+                        } else if (val.type === 'z_hold') {
+                            displayText = 'z↓';
+                            cellClass = 'z-hold-start';
+                        }
+                    } else {
+                        displayText = track.display;
+                    }
+                    cell.innerText = displayText;
+                    if (cellClass) cell.classList.add(cellClass);
+                    
+                    cell.addEventListener('click', (function(t, trackIdx) {
+                        return function(e) {
+                            e.stopPropagation();
+                            toggleNormalB(t, trackIdx);
+                        };
+                    })(tick, tr));
+                    
+                    const menuBtn = document.createElement('button');
+                    menuBtn.innerText = '▼';
+                    menuBtn.className = 'beat-menu-btn';
+                    menuBtn.addEventListener('click', (function(t, trackIdx) {
+                        return function(e) {
+                            e.stopPropagation();
+                            const selectDiv = document.createElement('div');
+                            selectDiv.style.position = 'fixed';
+                            selectDiv.style.background = '#1e293b';
+                            selectDiv.style.border = '1px solid #475569';
+                            selectDiv.style.borderRadius = '12px';
+                            selectDiv.style.padding = '8px';
+                            selectDiv.style.zIndex = '1000';
+                            selectDiv.innerHTML = `
+                                <div style="padding:6px 12px; cursor:pointer; color:#c084fc;" data-type="b">🎵 b (按住长块)</div>
+                                <div style="padding:6px 12px; cursor:pointer; color:#fca5a5;" data-type="z">🔴 z (闷击长块)</div>
+                            `;
+                            document.body.appendChild(selectDiv);
+                            const rect = e.target.getBoundingClientRect();
+                            selectDiv.style.left = rect.left + 'px';
+                            selectDiv.style.top = (rect.bottom + 4) + 'px';
+                            selectDiv.querySelectorAll('[data-type]').forEach(btn => {
+                                btn.addEventListener('click', () => {
+                                    const type = btn.dataset.type;
+                                    if (type === 'b') setBTrackHold(t, trackIdx, 'hold');
+                                    else if (type === 'z') setBTrackHold(t, trackIdx, 'z_hold');
+                                    selectDiv.remove();
+                                });
+                            });
+                            const closeMenu = (e) => { if (!selectDiv.contains(e.target)) selectDiv.remove(); };
+                            setTimeout(() => document.addEventListener('click', closeMenu), 10);
+                        };
+                    })(tick, tr));
+                    
+                    const container = document.createElement('div');
+                    container.className = 'cell-with-menu';
+                    container.appendChild(cell);
+                    container.appendChild(menuBtn);
+                    rowDiv.appendChild(container);
+                }
+            }
+            patternGrid.appendChild(rowDiv);
+            if ((tick + 1) % (beatsPerMeasure * ticksPerBeat) === 0 && tick !== pattern.length - 1) {
+                const sep = document.createElement('div');
+                sep.className = 'measure-separator';
+                patternGrid.appendChild(sep);
+            }
+        }
+    }
+    
+    function updateCurrentBeatHighlight(currentTick) {
+        if (!patternGrid) return;
+        const rows = patternGrid.querySelectorAll('.beat-row');
+        rows.forEach(row => row.classList.remove('current-beat'));
+        if (currentTick >= 0 && currentTick < rows.length) rows[currentTick].classList.add('current-beat');
+    }
+    
+    function drawFrame(nowSec) {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#0c101a'); grad.addColorStop(1, '#06090f');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        for (let t of TRACKS) {
+            ctx.beginPath(); ctx.moveTo(t.x - 40, 20); ctx.lineTo(t.x - 40, canvas.height - 30);
+            ctx.strokeStyle = '#40506e'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(t.x + 40, 20); ctx.lineTo(t.x + 40, canvas.height - 30);
+            ctx.stroke();
+            ctx.fillStyle = '#e3eaff'; ctx.font = 'bold 20px "Inter"'; ctx.fillText(t.display, t.x - 12, 60);
+        }
+        
+        ctx.beginPath(); ctx.moveTo(40, JUDGE_Y); ctx.lineTo(canvas.width - 40, JUDGE_Y);
+        ctx.strokeStyle = '#e0a458'; ctx.lineWidth = 4; ctx.setLineDash([6, 10]); ctx.stroke(); ctx.setLineDash([]);
+        
+        const fallDuration = TRAVEL_DIST / fallSpeed;
+        const secPerTick = getSecondsPerTick();
+        
+        if (showRestGuide) {
+            for (let tick = 0; tick < pattern.length; tick++) {
+                const row = pattern[tick];
+                const hasAnyNote = row && (row[0] || row[3] || row[1] === true || row[2] === true || 
+                    (typeof row[1] === 'object') || (typeof row[2] === 'object'));
+                if (!hasAnyNote) {
+                    const noteTime = tick * secPerTick;
+                    if (nowSec >= noteTime && nowSec <= noteTime + fallDuration) {
+                        const elapsed = nowSec - noteTime;
+                        let y = START_Y + (elapsed / fallDuration) * TRAVEL_DIST;
+                        y = Math.min(y, JUDGE_Y);
+                        for (let tr = 0; tr < TRACKS.length; tr++) {
+                            const tx = TRACKS[tr].x;
+                            const bw = 76, bh = 38, x = tx - bw / 2;
+                            ctx.save(); ctx.globalAlpha = 0.4; 
+                            ctx.strokeStyle = '#ffaa44'; 
+                            ctx.lineWidth = 2.5; 
+                            ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 14); 
+                            ctx.stroke(); 
+                            ctx.restore();
+                        }
+                    }
+                }
+            }
+        }
+        
+        for (let note of notesQueue) {
+            if (note.type === 'z_marker') {
+                if (note.hit) continue;
+                if (nowSec < note.timeSec) continue;
+                const elapsed = nowSec - note.timeSec;
+                if (elapsed >= fallDuration) { 
+                    if (!note.hit) { note.hit = true; flashEffects.push({ trackIdx: note.trackIdx, life: 1.0 }); } 
+                    continue; 
+                }
+                let t = elapsed / fallDuration, y = START_Y + t * TRAVEL_DIST;
+                y = Math.min(y, JUDGE_Y);
+                const tx = TRACKS[note.trackIdx].x, bw = 76, bh = 38, x = tx - bw / 2;
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(x, y, bw, bh);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 24px "Inter"';
+                ctx.fillText('Z', x + 30, y + 28);
+                ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, bw, bh);
+            }
+        }
+        
+        for (let hold of holds) {
+            const track = TRACKS[hold.track];
+            if (!track) continue;
+            
+            const quarterBeatOffset = 0.25 * ticksPerBeat * secPerTick;
+            const startTime = hold.startTick * secPerTick - quarterBeatOffset;
+            const endTime = (hold.endTick + 1) * secPerTick - quarterBeatOffset;
+            
+            if (nowSec < startTime - fallDuration || nowSec > endTime + fallDuration) continue;
+            
+            let yTop, yBottom;
+            const topElapsed = nowSec - startTime;
+            if (topElapsed <= 0) {
+                yTop = START_Y;
+            } else if (topElapsed >= fallDuration) {
+                yTop = JUDGE_Y;
+            } else {
+                yTop = START_Y + (topElapsed / fallDuration) * TRAVEL_DIST;
+            }
+            
+            const bottomElapsed = nowSec - endTime;
+            if (bottomElapsed <= 0) {
+                yBottom = START_Y;
+            } else if (bottomElapsed >= fallDuration) {
+                yBottom = JUDGE_Y;
+            } else {
+                yBottom = START_Y + (bottomElapsed / fallDuration) * TRAVEL_DIST;
+            }
+            
+            const top = Math.min(yTop, yBottom);
+            const bottom = Math.max(yTop, yBottom);
+            
+            if (bottom > top) {
+                const tx = track.x, bw = 76, x = tx - bw / 2;
+                const baseColor = getMeasureColor(hold.startTick);
+                
+                ctx.fillStyle = baseColor.grad1;
+                ctx.globalAlpha = (hold.type === 'z_hold') ? 0.5 : 0.35;
+                ctx.fillRect(x, top, bw, bottom - top);
+                ctx.globalAlpha = 1;
+                ctx.strokeStyle = baseColor.grad1;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, top, bw, bottom - top);
+            }
+        }
+        
+        for (let note of notesQueue) {
+            if (note.type === 'z_marker') continue;
+            if (note.hit) continue;
+            if (nowSec < note.timeSec) continue;
+            const elapsed = nowSec - note.timeSec;
+            if (elapsed >= fallDuration) { 
+                if (!note.hit) { note.hit = true; flashEffects.push({ trackIdx: note.trackIdx, life: 1.0 }); } 
+                continue; 
+            }
+            let t = elapsed / fallDuration, y = START_Y + t * TRAVEL_DIST;
+            y = Math.min(y, JUDGE_Y);
+            const tx = TRACKS[note.trackIdx].x, bw = 76, bh = 38, x = tx - bw / 2;
+            const mc = getMeasureColor(note.tick);
+            ctx.fillStyle = mc.grad1;
+            ctx.fillRect(x, y, bw, bh);
+            ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, bw, bh);
+        }
+        
+        for (let i = 0; i < flashEffects.length; i++) {
+            const f = flashEffects[i]; const cx = TRACKS[f.trackIdx].x; const life = f.life;
+            let rad = 42 * (1 - life * 0.2);
+            let grad = ctx.createRadialGradient(cx, JUDGE_Y - 4, 8, cx, JUDGE_Y - 4, rad);
+            grad.addColorStop(0, `rgba(255, 220, 100, ${0.9 * life})`);
+            grad.addColorStop(1, `rgba(255, 80, 40, ${0.6 * life})`);
+            ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, JUDGE_Y - 4, rad, 0, Math.PI * 2); ctx.fill();
+            f.life -= 0.12;
+        }
+        flashEffects = flashEffects.filter(f => f.life > 0);
+        
+        const maxTime = getMaxNoteTime();
+        if (maxTime > 0) { let percent = nowSec / maxTime; if (percent > 1) percent = 1; ctx.fillStyle = '#e0ac68'; ctx.fillRect(20, canvas.height - 22, (canvas.width - 40) * percent, 5); }
+    }
+    
+    function getCurrentTick() { return Math.floor(playheadSec / getSecondsPerTick()); }
+    
+    function animationLoop(nowMs) {
+        if (!isPlaying) { drawFrame(playheadSec); return; }
+        
+        const fallDuration = TRAVEL_DIST / fallSpeed;
+        
+        let newSec; 
+        let audioDuration = audioBuffer ? audioBuffer.duration : totalDuration;
+        if (audioBuffer && sourceNode && audioCtx && audioCtx.state === 'running' && isAudioPlaying) {
+            const elapsed = audioCtx.currentTime - audioStartTime;
+            newSec = audioPauseTime + elapsed;
+            if (newSec >= audioDuration) { finishPlayback(); return; }
+            playheadSec = newSec;
+        } else {
+            if (!lastTimestamp) lastTimestamp = nowMs;
+            const delta = (nowMs - lastTimestamp) / 1000;
+            newSec = playheadSec + delta;
+            const maxNoteTime = getMaxNoteTime();
+            if (newSec >= maxNoteTime + 0.5) {
+                if (loopEnabled) { performLoopJump(); drawFrame(playheadSec); animFrame = requestAnimationFrame(animationLoop); return; }
+                else { finishPlayback(); return; }
+            }
+            playheadSec = newSec;
+            lastTimestamp = nowMs;
+        }
+        
+        if (loopEnabled) {
+            const loopStartSec = loopStartTick * getSecondsPerTick();
+            const loopEndSec = (loopEndTick + 1) * getSecondsPerTick();
+            if (playheadSec >= loopEndSec + fallDuration) {
+                if (isInfiniteLoop || loopRemainingCount > 1) {
+                    if (!isInfiniteLoop) loopRemainingCount--;
+                    performLoopJump();
+                } else if (loopRemainingCount === 1) {
+                    loopEnabled = false; isInfiniteLoop = false; loopRemainingCount = 0;
+                    buildGridUI();
+                    musicInfo.innerText = `✅ 循环完成`;
+                }
+            }
+        }
+        
+        const currentTick = getCurrentTick();
+        updateCurrentBeatHighlight(currentTick);
+        scrollToCurrentBeat(currentTick, true, false);
+        drawFrame(playheadSec);
+        animFrame = requestAnimationFrame(animationLoop);
+    }
+    
+    function finishPlayback() { 
+        if (audioBuffer && sourceNode && audioCtx && isAudioPlaying) stopAudioSource();
+        isPlaying = false; playLed.classList.remove("playing"); playState.innerText = "停止"; playBtn.innerHTML = "▶ 开始";
+        if (animFrame) cancelAnimationFrame(animFrame); drawFrame(playheadSec); 
+    }
+    
+    function stopAudioSource() { 
+        if (sourceNode) { 
+            try { sourceNode.stop(); } catch(e) {} 
+            sourceNode = null; 
+        } 
+        isAudioPlaying = false; 
+    }
+    
+    function startAudioPlayback() { 
+        if (!audioBuffer || !audioCtx) return; 
+        stopAudioSource(); 
+        sourceNode = audioCtx.createBufferSource(); 
+        sourceNode.buffer = audioBuffer; 
+        sourceNode.loop = false; 
+        if (!gainNode) { 
+            gainNode = audioCtx.createGain(); 
+            gainNode.connect(audioCtx.destination); 
+        } 
+        sourceNode.connect(gainNode); 
+        gainNode.gain.value = musicVolumeSlider.value / 100; 
+        sourceNode.start(0, audioPauseTime); 
+        audioStartTime = audioCtx.currentTime; 
+        isAudioPlaying = true; 
+        sourceNode.onended = () => { 
+            isAudioPlaying = false; 
+            if (isPlaying) {
+                finishPlayback();
+            }
+        }; 
+    }
+    
+    function initAudioContext() { 
+        if (!audioCtx) { 
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)(); 
+            gainNode = audioCtx.createGain(); 
+            gainNode.connect(audioCtx.destination); 
+            gainNode.gain.value = musicVolumeSlider.value / 100; 
+        } 
+    }
+    
+    async function loadAudio(file) { 
+        initAudioContext(); 
+        try { 
+            const buf = await file.arrayBuffer(); 
+            audioBuffer = await audioCtx.decodeAudioData(buf); 
+            musicInfo.innerText = `🎵 ${file.name} (${audioBuffer.duration.toFixed(1)}秒)`; 
+            audioPauseTime = 0; 
+            playheadSec = 0;
+        } catch(e) { 
+            musicInfo.innerText = `❌ 解码失败`; 
+            audioBuffer = null; 
+        } 
+    }
+    
+    function startPlayback() { 
+        if (isPlaying) return; 
+        if (notesQueue.length === 0) return; 
+        if (audioBuffer && audioCtx) { 
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => {
+                    startAudioPlayback();
+                }).catch(e => console.log("AudioContext resume failed:", e));
+            } else {
+                startAudioPlayback();
+            }
+        } 
+        isPlaying = true; 
+        playLed.classList.add("playing"); 
+        playState.innerText = "播放中"; 
+        playBtn.innerHTML = "⏸ 暂停"; 
+        lastTimestamp = 0; 
+        if (animFrame) cancelAnimationFrame(animFrame);
+        animFrame = requestAnimationFrame(animationLoop); 
+    }
+    
+    function pausePlayback() { 
+        if (!isPlaying) return; 
+        if (audioBuffer && sourceNode && audioCtx) {
+            if (audioCtx.state === 'running') { 
+                const elapsed = audioCtx.currentTime - audioStartTime; 
+                audioPauseTime = Math.min(audioBuffer.duration, audioPauseTime + elapsed); 
+            } 
+            stopAudioSource(); 
+        }
+        isPlaying = false; 
+        playLed.classList.remove("playing"); 
+        playState.innerText = "停止"; 
+        playBtn.innerHTML = "▶ 开始"; 
+        if (animFrame) cancelAnimationFrame(animFrame); 
+        animFrame = null;
+        drawFrame(playheadSec);
+        const currentTick = getCurrentTick();
+        updateCurrentBeatHighlight(currentTick);
+        scrollToCurrentBeat(currentTick, false, true);
+    }
+    
+    function resetAll() { 
+        const wasPlaying = isPlaying; 
+        if (wasPlaying) pausePlayback(); 
+        playheadSec = 0; 
+        audioPauseTime = 0; 
+        resetNotesHit(); 
+        loopEnabled = false; 
+        isInfiniteLoop = false; 
+        loopRemainingCount = 0;
+        if (audioBuffer && audioCtx) stopAudioSource(); 
+        drawFrame(0); 
+        if (wasPlaying) startPlayback(); 
+        lastScrolledTick = -1;
+        const currentTick = getCurrentTick();
+        updateCurrentBeatHighlight(currentTick);
+        scrollToCurrentBeat(currentTick, false, true);
+    }
+    
+    function updateBPM(v) { 
+        bpm = Math.min(200, Math.max(10, parseFloat(v)));
+        bpm = Math.round(bpm * 10) / 10;
+        bpmSlider.value = bpm; 
+        bpmNumber.value = bpm.toFixed(1); 
+        rebuildNotes(); 
+        if (isPlaying) { pausePlayback(); startPlayback(); } 
+    }
+    
+    function updateSpeed(v) { 
+        fallSpeed = Math.min(520, Math.max(180, v)); 
+        speedSlider.value = fallSpeed; 
+        speedNumber.value = fallSpeed; 
+        if (!isPlaying) drawFrame(playheadSec); 
+    }
+    
+    function setColorMode(mode) { 
+        colorMode = mode; 
+        colorModeBtns.forEach(btn => { 
+            if (parseInt(btn.dataset.mode) === mode) btn.classList.add('active'); 
+            else btn.classList.remove('active'); 
+        }); 
+        buildGridUI(); 
+        if (!isPlaying) drawFrame(playheadSec); 
+    }
+    
+    function setResolution(type) { 
+        let newTick = type === 'quarter' ? 1 : type === 'eighth' ? 2 : 4; 
+        let ratio = newTick === 1 ? 4 : newTick === 2 ? 2 : 1; 
+        let newPat = []; 
+        for (let i = 0; i < totalMeasures * beatsPerMeasure * newTick; i++) { 
+            let oldIdx = Math.floor(i / ratio); 
+            newPat.push(oldIdx < pattern.length ? JSON.parse(JSON.stringify(pattern[oldIdx])) : [false, false, false, false]); 
+        } 
+        pattern = newPat; 
+        ticksPerBeat = newTick; 
+        selectedIndices.clear(); 
+        resolutionBtns.forEach(btn => btn.classList.remove('active')); 
+        document.querySelector(`.resolution-btn[data-res="${type}"]`).classList.add('active'); 
+        rebuildHoldsFromPattern();
+        buildGridUI(); 
+        rebuildNotes(); 
+        if (!isPlaying) drawFrame(playheadSec); 
+        updateSelectionInfo(); 
+    }
+    
+    function initDefaultPattern() {
+        const total = totalMeasures * beatsPerMeasure * ticksPerBeat;
+        let pat = [];
+        for (let i = 0; i < total; i++) {
+            pat.push([false, false, false, false]);
+        }
+        if (total > 0) {
+            pat[0] = [true, true, true, true];
+            if (ticksPerBeat >= 2 && ticksPerBeat < total) pat[ticksPerBeat] = [true, false, true, false];
+            if (ticksPerBeat * 2 < total) pat[ticksPerBeat * 2] = [false, true, false, true];
+            if (ticksPerBeat * 3 < total) pat[ticksPerBeat * 3] = [true, true, false, true];
+        }
+        return pat;
+    }
+    
+    function savePattern() { const data = { version: "1.0", bpm, ticksPerBeat, totalMeasures, beatsPerMeasure, pattern, colorMode, holds }; const json = JSON.stringify(data); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = `drum_${Date.now()}.json`; a.click(); musicInfo.innerText = "✅ 已保存"; setTimeout(() => musicInfo.innerText = "已保存", 1000); }
+    function loadPatternFromFile(file) { const reader = new FileReader(); reader.onload = e => { try { const data = JSON.parse(e.target.result); if (data.pattern) { pattern = data.pattern; ticksPerBeat = data.ticksPerBeat || 4; totalMeasures = data.totalMeasures || 2; beatsPerMeasure = data.beatsPerMeasure || 4; bpm = data.bpm || 110; holds = data.holds || []; if (data.colorMode) setColorMode(data.colorMode); updateBPM(bpm); selectedIndices.clear(); rebuildHoldsFromPattern(); buildGridUI(); rebuildNotes(); drawFrame(playheadSec); musicInfo.innerText = "📂 已加载"; updateSelectionInfo(); } } catch(err) { musicInfo.innerText = "❌ 加载失败"; } }; reader.readAsText(file); }
+    
+    function handleKeydown(e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); selectAll(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key === 'c') { e.preventDefault(); copySelectedRows(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key === 'v') { e.preventDefault(); pasteToSelectedStart(); }
+        else if (e.key === 'Delete') { e.preventDefault(); deleteSelectedRows(); }
+        else if (e.key === 'Escape') { clearSelection(); }
+    }
+    
+    importMusicBtn.onclick = () => musicFileInput.click();
+    musicFileInput.onchange = async (e) => { if(e.target.files[0]) await loadAudio(e.target.files[0]); };
+    stopMusicBtn.onclick = () => { if(sourceNode) stopAudioSource(); if(audioCtx) audioCtx.suspend(); isAudioPlaying = false; };
+    musicVolumeSlider.oninput = () => { if(gainNode) gainNode.gain.value = musicVolumeSlider.value / 100; };
+    
+    if (patternGrid) {
+        patternGrid.addEventListener('wheel', function(e) {
+            e.preventDefault();
+            patternGrid.scrollTop += e.deltaY * 0.4;
+        }, { passive: false });
+    }
+    
+    playBtn.onclick = () => { if (isPlaying) pausePlayback(); else startPlayback(); };
+    resetBtn.onclick = resetAll;
+    speedSlider.oninput = () => updateSpeed(parseInt(speedSlider.value));
+    speedNumber.onchange = () => updateSpeed(parseInt(speedNumber.value));
+    bpmSlider.oninput = () => updateBPM(parseFloat(bpmSlider.value));
+    bpmNumber.onchange = () => updateBPM(parseFloat(bpmNumber.value));
+    addMeasureBtn.onclick = addMeasure;
+    removeLastMeasureBtn.onclick = removeLastMeasure;
+    copyBtn.onclick = copySelectedRows;
+    pasteBtn.onclick = pasteToSelectedStart;
+    clearSelectionBtn.onclick = clearSelection;
+    deleteRowsBtn.onclick = deleteSelectedRows;
+    clearAllPatternBtn.onclick = clearAllPattern;
+    repeatMeasureBtn.onclick = repeatSelectedMeasure;
+    loopPracticeBtn.onclick = setupLoopPractice;
+    exitLoopBtn.onclick = exitLoopMode;
+    colorModeBtns.forEach(btn => { btn.addEventListener('click', () => setColorMode(parseInt(btn.dataset.mode))); });
+    resolutionBtns.forEach(btn => { btn.addEventListener('click', () => setResolution(btn.dataset.res)); });
+    showRestGuideCheckbox.addEventListener('change', (e) => { showRestGuide = e.target.checked; if(!isPlaying) drawFrame(playheadSec); });
+    generateFromParamsBtn.onclick = generateFromParams;
+    aiRandomBtn.onclick = aiRefreshNotes;
+    savePatternBtn.onclick = savePattern;
+    loadPatternBtn.onclick = () => loadPatternFile.click();
+    loadPatternFile.onchange = e => { if(e.target.files[0]) loadPatternFromFile(e.target.files[0]); };
+    document.addEventListener('keydown', handleKeydown);
+    
+    function updateAutoScrollSetting() {
+        autoScrollEnabled = autoScrollToggle.checked;
+        if (scrollHint) scrollHint.innerText = autoScrollEnabled ? (isMobile ? "移动端滚动已关闭" : "播放时滚动跟随") : "播放时仅高亮";
+        if (!isPlaying) {
+            const currentTick = getCurrentTick();
+            scrollToCurrentBeat(currentTick, false, true);
+        }
+    }
+    
+    autoScrollToggle.addEventListener('change', updateAutoScrollSetting);
+    
+    isMobile = detectMobile();
+    if (isMobile) {
+        autoScrollEnabled = false;
+        autoScrollToggle.checked = false;
+        if (scrollHint) scrollHint.innerText = "移动端已关闭滚动";
+    }
+    
+    totalMeasures = 2;
+    pattern = initDefaultPattern();
+    rebuildHoldsFromPattern();
+    buildGridUI();
+    notesQueue = generateNotesFromPattern();
+    totalDuration = getMaxNoteTime() + 1.5;
+    drawFrame(0);
+    updateSelectionInfo();
+    updateAutoScrollSetting();
+    
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r) {
+            if (w < 2*r) r = w/2; if (h < 2*r) r = h/2;
+            this.moveTo(x+r,y); this.lineTo(x+w-r,y); this.quadraticCurveTo(x+w,y,x+w,y+r);
+            this.lineTo(x+w,y+h-r); this.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+            this.lineTo(x+r,y+h); this.quadraticCurveTo(x,y+h,x,y+h-r);
+            this.lineTo(x,y+r); this.quadraticCurveTo(x,y,x+r,y);
+            return this;
+        };
+    }
+})();
+
+// PWA Service Worker 注册 - 放在最外层
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+        .then(function(reg) {
+            console.log('Service Worker 注册成功！');
+        })
+        .catch(function(err) {
+            console.log('Service Worker 注册失败:', err);
+        });
+}
+</script>
+</body>
+</html>

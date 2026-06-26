@@ -1,0 +1,22 @@
+{
+  "name": "手鼓节奏工坊",
+  "short_name": "手鼓工坊",
+  "description": "手鼓节奏练习与编曲工具",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0b0e12",
+  "theme_color": "#0b0e12",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
